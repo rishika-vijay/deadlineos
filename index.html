@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DeadlineOS — Student War Room</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0f0f13;--bg2:#16161e;--bg3:#1e1e28;--border:#2a2a38;
+  --text:#e8e8f0;--muted:#7878a0;--accent:#7c6af5;--accent2:#a594f9;
+  --danger:#e05555;--warn:#e09030;--safe:#3db87a;--info:#4a9eff;
+  --card-r:12px;--pill-r:20px;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif}
+#app{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+
+/* TOP BAR */
+#topbar{background:var(--bg2);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;align-items:center;gap:16px;flex-shrink:0;flex-wrap:wrap}
+#topbar h1{font-size:17px;font-weight:700;color:var(--accent2);letter-spacing:.4px;white-space:nowrap}
+#apikey-row{display:flex;align-items:center;gap:8px;flex:1;min-width:260px}
+#apikey-row label{font-size:12px;color:var(--muted);white-space:nowrap}
+#apikey-input{flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:7px;padding:6px 10px;color:var(--text);font-size:12px;font-family:monospace;min-width:0}
+#apikey-input:focus{outline:none;border-color:var(--accent)}
+#apikey-save{background:var(--safe);border:none;border-radius:7px;padding:6px 12px;color:#fff;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+#apikey-save:hover{opacity:.85}
+#apikey-status{font-size:11px;color:var(--muted);white-space:nowrap}
+.clock{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
+
+/* TABS */
+#tabs{display:flex;background:var(--bg2);border-bottom:1px solid var(--border);flex-shrink:0;overflow-x:auto}
+.tab{padding:11px 20px;font-size:13px;font-weight:500;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:color .15s;white-space:nowrap}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--accent2);border-bottom-color:var(--accent2)}
+
+/* MAIN */
+#main{flex:1;overflow-y:auto;padding:18px 20px}
+.section{display:none}
+.section.active{display:block}
+
+/* STATS */
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+@media(max-width:500px){.stats-row{grid-template-columns:repeat(2,1fr)}}
+.stat{background:var(--bg2);border:1px solid var(--border);border-radius:var(--card-r);padding:14px;text-align:center}
+.stat-val{font-size:26px;font-weight:700;margin-bottom:3px}
+.stat-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.red{color:var(--danger)}.amber{color:var(--warn)}.green{color:var(--safe)}.purple{color:var(--accent2)}
+
+/* CARDS */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--card-r);padding:16px 18px;margin-bottom:14px}
+.card-title{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:12px}
+
+/* PANIC BAR */
+.panic-bar-wrap{background:var(--bg3);border-radius:4px;height:7px;margin:5px 0}
+.panic-bar{height:7px;border-radius:4px;transition:width .6s ease}
+
+/* WHAT NOW */
+#whatnow-btn{width:100%;padding:15px;background:var(--accent);border:none;border-radius:var(--card-r);color:#fff;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:14px;letter-spacing:.2px;transition:opacity .2s}
+#whatnow-btn:hover{opacity:.88}
+#whatnow-btn:disabled{opacity:.6;cursor:not-allowed}
+#whatnow-result{display:none;background:var(--bg3);border:1px solid var(--accent);border-radius:var(--card-r);padding:16px;font-size:13px;line-height:1.75;color:var(--text);margin-bottom:14px;white-space:pre-wrap}
+
+/* TASK ITEMS */
+.task-item{background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:12px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px;transition:border-color .15s}
+.task-item:hover{border-color:#3a3a55}
+.task-item.done{opacity:.45}
+.task-check{width:20px;height:20px;border-radius:50%;border:2px solid var(--border);flex-shrink:0;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:11px;font-weight:700;transition:all .2s}
+.task-check:hover{border-color:var(--safe)}
+.task-check.checked{background:var(--safe);border-color:var(--safe);color:#fff}
+.task-info{flex:1;min-width:0}
+.task-name{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.task-meta{font-size:12px;color:var(--muted);margin-top:3px}
+.panic-pill{font-size:10px;font-weight:800;padding:3px 9px;border-radius:var(--pill-r);flex-shrink:0;letter-spacing:.4px}
+.p-crit{background:#3a1414;color:#ff6b6b;border:1px solid #5a2020}
+.p-high{background:#3a2810;color:#ffaa44;border:1px solid #5a3c18}
+.p-med{background:#162035;color:#66aaff;border:1px solid #1e3858}
+.p-low{background:#0d2a1a;color:#44cc88;border:1px solid #12402c}
+.del-btn{color:var(--muted);cursor:pointer;font-size:18px;padding:0 3px;line-height:1;flex-shrink:0;transition:color .15s}
+.del-btn:hover{color:var(--danger)}
+
+/* FORM */
+.form-row{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.form-row input,.form-row select{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:9px 12px;color:var(--text);font-size:13px}
+.form-row input{flex:1;min-width:140px}
+.form-row input::placeholder{color:var(--muted)}
+.form-row input:focus,.form-row select:focus{outline:none;border-color:var(--accent)}
+.form-row select{background:var(--bg3)}
+.form-row select option{background:var(--bg2)}
+.btn-primary{background:var(--accent);border:none;border-radius:8px;padding:9px 18px;color:#fff;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:opacity .15s}
+.btn-primary:hover{opacity:.85}
+.btn-primary:disabled{opacity:.6;cursor:not-allowed}
+
+/* TIMELINE */
+.tl-item{display:flex;gap:12px;margin-bottom:12px;align-items:flex-start}
+.tl-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;margin-top:4px}
+.tl-line{width:1px;height:14px;background:var(--border);margin:3px 0 0 4px}
+.tl-label{font-size:13px;font-weight:500}
+.tl-sub{font-size:12px;color:var(--muted);margin-top:2px}
+
+/* CHAT */
+#chat-box{background:var(--bg3);border:1px solid var(--border);border-radius:var(--card-r);height:340px;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.msg{max-width:86%;padding:10px 14px;border-radius:10px;font-size:13px;line-height:1.65}
+.msg.user{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:3px}
+.msg.ai{align-self:flex-start;background:var(--bg2);border:1px solid var(--border);color:var(--text);border-bottom-left-radius:3px}
+.msg.loading{color:var(--muted);font-style:italic}
+#chat-input-row{display:flex;gap:8px}
+#chat-input{flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 13px;color:var(--text);font-size:13px}
+#chat-input::placeholder{color:var(--muted)}
+#chat-input:focus{outline:none;border-color:var(--accent)}
+
+/* BRAIN DUMP */
+#dump-area{width:100%;min-height:90px;background:var(--bg3);border:1px solid var(--border);border-radius:9px;padding:11px 13px;color:var(--text);font-size:13px;resize:vertical;line-height:1.65;font-family:inherit}
+#dump-area::placeholder{color:var(--muted)}
+#dump-area:focus{outline:none;border-color:var(--accent)}
+#dump-result{display:none;margin-top:12px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--card-r);padding:16px;font-size:13px;line-height:1.75;white-space:pre-wrap;color:var(--text)}
+
+/* EMPTY STATE */
+.empty{color:var(--muted);font-size:13px;text-align:center;padding:22px;line-height:1.6}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TOP BAR -->
+  <div id="topbar">
+    <h1>⚡ DeadlineOS</h1>
+    <div id="apikey-row">
+      <label>OpenRouter API Key</label>
+      <input id="apikey-input" type="password" placeholder="Paste your sk-or-... key here">
+      <button id="apikey-save">Save</button>
+      <span id="apikey-status">Not set</span>
+    </div>
+    <span class="clock" id="clock"></span>
+  </div>
+
+  <!-- TABS -->
+  <div id="tabs">
+    <div class="tab active" onclick="showTab('dashboard',this)">⚡ War Room</div>
+    <div class="tab" onclick="showTab('tasks',this)">📋 Tasks</div>
+    <div class="tab" onclick="showTab('braindump',this)">🧠 Brain Dump</div>
+    <div class="tab" onclick="showTab('chat',this)">🤖 AI Coach</div>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main">
+
+    <!-- WAR ROOM -->
+    <div id="sec-dashboard" class="section active">
+      <div class="stats-row">
+        <div class="stat"><div class="stat-val red" id="stat-crit">0</div><div class="stat-label">Critical</div></div>
+        <div class="stat"><div class="stat-val amber" id="stat-due">0</div><div class="stat-label">Due Soon</div></div>
+        <div class="stat"><div class="stat-val green" id="stat-done">0</div><div class="stat-label">Done Today</div></div>
+        <div class="stat"><div class="stat-val purple" id="stat-total">0</div><div class="stat-label">Total Tasks</div></div>
+      </div>
+
+      <button id="whatnow-btn" onclick="whatShouldIDo()">⚡ What Should I Do Right Now?</button>
+      <div id="whatnow-result"></div>
+
+      <div class="card">
+        <div class="card-title">🔥 Panic Radar — top priorities</div>
+        <div id="panic-list"><div class="empty">Add tasks to see your panic radar</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📅 Today's Timeline</div>
+        <div id="timeline-list"><div class="empty">Nothing due today 🎉</div></div>
+      </div>
+    </div>
+
+    <!-- TASKS -->
+    <div id="sec-tasks" class="section">
+      <div class="card">
+        <div class="card-title">Add New Task</div>
+        <div class="form-row">
+          <input id="t-name" type="text" placeholder="Task name (e.g. Physics lab report)">
+          <select id="t-subj">
+            <option value="Assignment">📝 Assignment</option>
+            <option value="Exam">🧪 Exam / Quiz</option>
+            <option value="Project">💡 Project</option>
+            <option value="Study">📚 Study</option>
+            <option value="Personal">🧘 Personal</option>
+            <option value="Other">⚙️ Other</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <input id="t-deadline" type="datetime-local">
+          <input id="t-hours" type="number" placeholder="Est. hours" min="0.5" max="100" step="0.5" style="width:130px;flex:none">
+          <button class="btn-primary" onclick="addTask()">+ Add Task</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">All Tasks — sorted by urgency</div>
+        <div id="task-list"><div class="empty">No tasks yet — add your first one above ☝️</div></div>
+      </div>
+    </div>
+
+    <!-- BRAIN DUMP -->
+    <div id="sec-braindump" class="section">
+      <div class="card">
+        <div class="card-title">🧠 Brain Dump → Smart Plan</div>
+        <p style="font-size:13px;color:var(--muted);margin-bottom:12px;line-height:1.6">Type everything on your mind in one go — messy is fine. Gemini will turn it into a clear, prioritized action plan.</p>
+        <textarea id="dump-area" placeholder="e.g. I have a physics lab report due Thursday, math quiz on Friday, college application by Sunday, haven't started the history essay, also need to reply to my project group..."></textarea>
+        <br>
+        <button class="btn-primary" id="dump-btn" onclick="brainDump()" style="margin-top:10px">✨ Generate My Plan</button>
+        <div id="dump-result"></div>
+      </div>
+    </div>
+
+    <!-- AI COACH -->
+    <div id="sec-chat" class="section">
+      <div class="card">
+        <div class="card-title">🤖 AI Study Coach</div>
+        <div id="chat-box">
+          <div class="msg ai">Hey! I'm your AI study coach. Tell me about your deadlines, ask for study strategies, or just share what's stressing you out. I've got your back. 💪</div>
+        </div>
+        <div id="chat-input-row">
+          <input id="chat-input" type="text" placeholder="Ask anything about your tasks or study plan..." onkeydown="if(event.key==='Enter')sendChat()">
+          <button class="btn-primary" id="chat-send-btn" onclick="sendChat()">Send</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+let tasks = JSON.parse(localStorage.getItem('dos_tasks')||'[]');
+let apiKey = localStorage.getItem('dos_apikey')||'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';
+let doneToday = JSON.parse(localStorage.getItem('dos_done')||'[]');
+
+// Init API key UI
+if(apiKey){
+  document.getElementById('apikey-input').value = apiKey;
+  document.getElementById('apikey-status').textContent = 'Key saved ✓ (OpenRouter)';
+  document.getElementById('apikey-status').style.color = '#3db87a';
+}
+
+document.getElementById('apikey-save').onclick = function(){
+  apiKey = document.getElementById('apikey-input').value.trim();
+  localStorage.setItem('dos_apikey', apiKey);
+  const st = document.getElementById('apikey-status');
+  st.textContent = apiKey ? 'Key saved ✓' : 'Cleared';
+  st.style.color = apiKey ? '#3db87a' : '#7878a0';
+};
+
+// Clock
+function updateClock(){
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}) + ' · ' +
+    new Date().toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'});
+}
+updateClock();
+setInterval(updateClock, 30000);
+
+// Tab switching
+function showTab(t, el){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  document.getElementById('sec-'+t).classList.add('active');
+  el.classList.add('active');
+  if(t==='dashboard') renderDashboard();
+  if(t==='tasks') renderTasks();
+}
+
+// Panic Score: 0-99
+function panicScore(task){
+  const now = Date.now();
+  const dl = new Date(task.deadline).getTime();
+  const hoursLeft = (dl - now) / 3600000;
+  const effort = task.hours || 2;
+  if(hoursLeft < 0) return 99;
+  const urgency = Math.max(0, 1 - hoursLeft / 168); // 168h = 1 week
+  const effortRatio = effort / Math.max(hoursLeft, 0.5);
+  return Math.min(99, Math.round(urgency * 60 + effortRatio * 40));
+}
+
+function panicLabel(score){
+  if(score >= 75) return {label:'CRITICAL', cls:'p-crit'};
+  if(score >= 45) return {label:'HIGH', cls:'p-high'};
+  if(score >= 20) return {label:'MEDIUM', cls:'p-med'};
+  return {label:'LOW', cls:'p-low'};
+}
+
+function panicColor(score){
+  if(score >= 75) return '#e05555';
+  if(score >= 45) return '#e09030';
+  if(score >= 20) return '#4a9eff';
+  return '#3db87a';
+}
+
+function timeLeft(deadline){
+  const diff = new Date(deadline) - new Date();
+  if(diff < 0) return '⚠️ Overdue!';
+  const h = Math.floor(diff/3600000);
+  const d = Math.floor(h/24);
+  if(d > 1) return d+'d '+( h%24)+'h left';
+  if(h > 0) return h+'h '+Math.floor((diff%3600000)/60000)+'m left';
+  return Math.floor(diff/60000)+'m left';
+}
+
+function saveTasks(){ localStorage.setItem('dos_tasks', JSON.stringify(tasks)); }
+
+function addTask(){
+  const name = document.getElementById('t-name').value.trim();
+  const deadline = document.getElementById('t-deadline').value;
+  if(!name){ alert('Enter a task name'); return; }
+  if(!deadline){ alert('Set a deadline'); return; }
+  tasks.push({
+    id: Date.now(),
+    name,
+    subject: document.getElementById('t-subj').value,
+    deadline,
+    hours: parseFloat(document.getElementById('t-hours').value)||2,
+    done: false
+  });
+  saveTasks();
+  document.getElementById('t-name').value = '';
+  document.getElementById('t-hours').value = '';
+  renderTasks();
+  renderDashboard();
+}
+
+function toggleDone(id){
+  const t = tasks.find(x=>x.id===id);
+  if(!t) return;
+  t.done = !t.done;
+  if(t.done){
+    const today = new Date().toDateString();
+    if(!doneToday.find(x=>x.id===id && x.day===today)){
+      doneToday.push({id, day:today});
+      localStorage.setItem('dos_done', JSON.stringify(doneToday));
+    }
+  }
+  saveTasks();
+  renderTasks();
+  renderDashboard();
+}
+
+function deleteTask(id){
+  if(!confirm('Delete this task?')) return;
+  tasks = tasks.filter(x=>x.id!==id);
+  saveTasks();
+  renderTasks();
+  renderDashboard();
+}
+
+function renderTasks(){
+  const list = document.getElementById('task-list');
+  if(!tasks.length){ list.innerHTML='<div class="empty">No tasks yet — add your first one above ☝️</div>'; return; }
+  const active = tasks.filter(t=>!t.done).sort((a,b)=>panicScore(b)-panicScore(a));
+  const done = tasks.filter(t=>t.done);
+  list.innerHTML = [...active,...done].map(t=>{
+    const sc = panicScore(t);
+    const pl = panicLabel(sc);
+    return `<div class="task-item ${t.done?'done':''}">
+      <div class="task-check ${t.done?'checked':''}" onclick="toggleDone(${t.id})">${t.done?'✓':''}</div>
+      <div class="task-info">
+        <div class="task-name" style="${t.done?'text-decoration:line-through':''}">${t.name}</div>
+        <div class="task-meta">${t.subject} · ${t.done?'Completed ✓':timeLeft(t.deadline)} · ~${t.hours}h effort</div>
+      </div>
+      ${!t.done?`<span class="panic-pill ${pl.cls}">${pl.label} ${sc}</span>`:''}
+      <span class="del-btn" onclick="deleteTask(${t.id})">×</span>
+    </div>`;
+  }).join('');
+}
+
+function renderDashboard(){
+  const today = new Date().toDateString();
+  const todayDone = doneToday.filter(x=>x.day===today).length;
+  const active = tasks.filter(t=>!t.done);
+  const crits = active.filter(t=>panicScore(t)>=75);
+  const highs = active.filter(t=>{ const s=panicScore(t); return s>=20&&s<75; });
+
+  document.getElementById('stat-crit').textContent = crits.length;
+  document.getElementById('stat-due').textContent = highs.length;
+  document.getElementById('stat-done').textContent = todayDone;
+  document.getElementById('stat-total').textContent = tasks.length;
+
+  // Panic radar
+  const pl = document.getElementById('panic-list');
+  const sorted = active.sort((a,b)=>panicScore(b)-panicScore(a));
+  if(!sorted.length){ pl.innerHTML='<div class="empty">All clear! Add tasks to track deadlines.</div>'; }
+  else {
+    pl.innerHTML = sorted.slice(0,6).map(t=>{
+      const sc = panicScore(t);
+      const lbl = panicLabel(sc);
+      const col = panicColor(sc);
+      return `<div style="margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+          <span style="font-size:13px;font-weight:500">${t.name}</span>
+          <span class="panic-pill ${lbl.cls}">${lbl.label} ${sc}</span>
+        </div>
+        <div class="panic-bar-wrap"><div class="panic-bar" style="width:${sc}%;background:${col}"></div></div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px">${timeLeft(t.deadline)} · ${t.subject}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // Timeline
+  const tl = document.getElementById('timeline-list');
+  const todayTasks = tasks.filter(t=>{
+    return new Date(t.deadline).toDateString()===today && !t.done;
+  }).sort((a,b)=>new Date(a.deadline)-new Date(b.deadline));
+  if(!todayTasks.length){ tl.innerHTML='<div class="empty">Nothing due today 🎉</div>'; }
+  else {
+    tl.innerHTML = todayTasks.map((t,i)=>{
+      const col = panicColor(panicScore(t));
+      return `<div class="tl-item">
+        <div style="display:flex;flex-direction:column;align-items:center">
+          <div class="tl-dot" style="background:${col}"></div>
+          ${i<todayTasks.length-1?`<div class="tl-line"></div>`:''}
+        </div>
+        <div>
+          <div class="tl-label">${t.name}</div>
+          <div class="tl-sub">${new Date(t.deadline).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} · ${t.subject}</div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+}
+
+// OpenRouter
+async function callGemini(userPrompt, systemContext=''){
+  if(!apiKey) return '⚠️ Please save your OpenRouter API key in the top bar first.';
+  try {
+    const messages = [];
+    if(systemContext) messages.push({role:'system', content: systemContext});
+    messages.push({role:'user', content: userPrompt});
+    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        'Authorization': `Bearer ${apiKey}`,
+        'HTTP-Referer': 'http://localhost:5500',
+        'X-Title': 'DeadlineOS'
+      },
+      body: JSON.stringify({
+        model: 'openrouter/auto',
+        messages,
+        max_tokens: 1024
+      })
+    });
+    const d = await res.json();
+    if(d.error) return '❌ API error: ' + d.error.message;
+    return d.choices?.[0]?.message?.content || 'No response received.';
+  } catch(e){ return '❌ Network error: ' + e.message; }
+}
+
+// What Should I Do Right Now
+async function whatShouldIDo(){
+  const btn = document.getElementById('whatnow-btn');
+  const res = document.getElementById('whatnow-result');
+  btn.textContent = '⏳ Thinking...';
+  btn.disabled = true;
+  const active = tasks.filter(t=>!t.done);
+  if(!active.length){
+    res.style.display='block';
+    res.textContent='You have no pending tasks! Add some deadlines first.';
+    btn.textContent='⚡ What Should I Do Right Now?';
+    btn.disabled=false;
+    return;
+  }
+  const taskSummary = active
+    .sort((a,b)=>panicScore(b)-panicScore(a))
+    .map(t=>`- "${t.name}" (${t.subject}, due ${new Date(t.deadline).toLocaleString()}, ~${t.hours}h effort, Panic Score: ${panicScore(t)}/99)`)
+    .join('\n');
+  const now = new Date().toLocaleString();
+  const prompt = `You are a brutally honest, motivating student productivity coach.\n\nCurrent time: ${now}\n\nStudent's pending tasks:\n${taskSummary}\n\nGive ONE specific task they should start RIGHT NOW. Be direct (no fluff). Explain why in one sentence. Then give a concrete 15-minute starter action to get them going immediately. Keep it under 5 sentences total.`;
+  const reply = await callGemini(prompt);
+  res.style.display='block';
+  res.textContent = reply;
+  btn.textContent='⚡ What Should I Do Right Now?';
+  btn.disabled=false;
+}
+
+// Brain Dump
+async function brainDump(){
+  const text = document.getElementById('dump-area').value.trim();
+  if(!text){ alert('Type something first!'); return; }
+  const btn = document.getElementById('dump-btn');
+  const res = document.getElementById('dump-result');
+  btn.textContent='⏳ Planning...';
+  btn.disabled=true;
+  const prompt = `You are a student productivity planner. A student wrote this brain dump:\n\n"${text}"\n\nDo the following:\n1. List every task you identified (be thorough)\n2. For each task: estimated time, suggested deadline, priority level (🔴 High / 🟡 Medium / 🟢 Low)\n3. Create a day-by-day schedule for the next 3 days\n4. One motivational closing line\n\nBe specific and practical. Use clear formatting.`;
+  const reply = await callGemini(prompt);
+  res.style.display='block';
+  res.textContent = reply;
+  btn.textContent='✨ Generate My Plan';
+  btn.disabled=false;
+}
+
+// Chat
+let chatHistory = [];
+async function sendChat(){
+  const input = document.getElementById('chat-input');
+  const msg = input.value.trim();
+  if(!msg) return;
+  input.value='';
+  const box = document.getElementById('chat-box');
+  const sendBtn = document.getElementById('chat-send-btn');
+
+  const userDiv = document.createElement('div');
+  userDiv.className='msg user';
+  userDiv.textContent=msg;
+  box.appendChild(userDiv);
+
+  const loadDiv = document.createElement('div');
+  loadDiv.className='msg ai loading';
+  loadDiv.textContent='Thinking...';
+  box.appendChild(loadDiv);
+  box.scrollTop=box.scrollHeight;
+
+  sendBtn.disabled=true;
+
+  const active = tasks.filter(t=>!t.done);
+  const taskContext = active.length
+    ? `Student's current pending tasks: ${active.map(t=>`"${t.name}" (due ${new Date(t.deadline).toLocaleString()}, panic score ${panicScore(t)}/99)`).join('; ')}.`
+    : 'Student has no pending tasks currently.';
+
+  const sys = `You are a helpful, direct, and encouraging AI study coach for a college student. ${taskContext} Keep responses concise (under 120 words), practical, and supportive.`;
+  const reply = await callGemini(msg, sys);
+
+  loadDiv.className='msg ai';
+  loadDiv.textContent=reply;
+  box.scrollTop=box.scrollHeight;
+  sendBtn.disabled=false;
+}
+
+// Init
+renderDashboard();
+renderTasks();
+</script>
+</body>
+</html>
